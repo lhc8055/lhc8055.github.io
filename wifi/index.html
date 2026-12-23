@@ -4,180 +4,346 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>随身WiFi 控制台</title>
-<meta name="claude:search" content="移动WiFi（MiFi、随身WiFi）控制台页面：查看电量、信号、在线状态，重启、关机，设置倒计时、指定时间、每周重复和智能条件的定时任务。简约卡片风格，支持深色模式，已连接真实设备。">
+<meta name="claude:search" content="移动WiFi（MiFi、随身WiFi）控制台页面：查看电量、信号、在线状态，24小时与近一周电量使用折线统计、预计可用时长，重启、关机，设置倒计时、指定时间、每周重复和智能条件的定时任务。简约卡片风格，支持深色模式，已连接真实设备。">
 <style>
-:root{--bg:#f4f4f2;--card:#fff;--ink:#141414;--sub:#8a8a86;--line:#e8e8e4;--soft:#f1f1ee;--ok:#1f9d63;--warn:#d98a1a;--bad:#d64545}
-@media (prefers-color-scheme:dark){:root{--bg:#0c0c0d;--card:#161618;--ink:#f2f2ef;--sub:#85858a;--line:#262629;--soft:#202023;--ok:#3ecf8e;--warn:#f0ab45;--bad:#ff6b6b}}
+:root{--bg:#f4f4f2;--card:#fff;--ink:#141414;--sub:#8a8a86;--line:#e8e8e4;--soft:#f1f1ee;--ok:#1f9d63;--warn:#d98a1a;--bad:#d64545;--chart:#141414}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0c0d;--card:#161618;--ink:#f2f2ef;--sub:#85858a;--line:#262629;--soft:#202023;--ok:#3ecf8e;--warn:#f0ab45;--bad:#ff6b6b;--chart:#f2f2ef}}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 40px)}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 36px)}
 main{max-width:440px;margin:auto;display:grid;gap:12px}
-section{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
-h2{font-size:13px;font-weight:500;color:var(--sub);letter-spacing:.06em;margin-bottom:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;min-width:0;contain:paint}
+h2{font-size:13px;font-weight:500;color:var(--sub);letter-spacing:.04em;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 button,input{font:inherit;color:inherit}
-button{border:0;background:var(--soft);border-radius:14px;padding:11px 14px;cursor:pointer;transition:transform .2s,background .3s,color .3s,opacity .3s}
+button{border:0;background:var(--soft);border-radius:13px;padding:10px 13px;cursor:pointer;transition:transform .15s,background .25s,color .25s,opacity .25s}
 button:active{transform:scale(.96)}
 button:disabled{opacity:.35;pointer-events:none}
 .pri{background:var(--ink);color:var(--card)}
 .num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.tap{cursor:pointer;border-radius:8px;transition:opacity .2s}
+.tap:hover{opacity:.65}
+.tap:active{opacity:.45}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 顶部 */
+header{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 6px;gap:10px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+header small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.pill{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap;flex:none}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:p 2s infinite}
+@keyframes p{50%{opacity:.35}}
+
+/* 电量环 */
+.ring{position:relative;width:196px;height:196px;margin:2px auto 14px}
+.ring svg{transform:rotate(-90deg);display:block}
+.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
+.ring .ctr{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:2px}
+.ring b{font-size:50px;font-weight:200;line-height:1.05;letter-spacing:-.03em}
+.ring .est{font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:center;gap:4px}
+.ring .tag{font-size:10px;color:var(--warn);letter-spacing:.04em}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:14px;text-align:center}
+.stats>div+div{border-left:1px solid var(--line)}
+.stats small{color:var(--sub);font-size:12px;display:block}
+.stats b{font-weight:500;display:flex;justify-content:center;align-items:center;gap:6px;height:24px;font-size:14px}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px}
+.bars i{width:3px;border-radius:2px;background:var(--line);transition:background .35s}
+.bars i.on{background:var(--ink)}
+
+/* 折线图 */
+.chartbox{position:relative;width:100%;height:158px;margin-top:2px}
+.chartbox svg{width:100%;height:100%;display:block;overflow:visible}
+.chartbox .gl{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+.chartbox .ax{fill:var(--sub);font-size:10px;font-variant-numeric:tabular-nums}
+.chartbox .ln{fill:none;stroke:var(--chart);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.chartbox .ar{fill:url(#g1)}
+.chart-empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--sub);font-size:12px;gap:6px;padding:0 20px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);padding:5px 9px;border-radius:8px;font-size:11px;white-space:nowrap;transform:translate(-50%,-130%);opacity:0;transition:opacity .15s;z-index:2;font-variant-numeric:tabular-nums}
+.tip.show{opacity:1}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:12px;padding:3px;position:relative;isolation:isolate}
+.seg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:9px;background:var(--card);box-shadow:0 1px 6px #0002;transform:translateX(calc(var(--i,0)*100%));transition:transform .35s cubic-bezier(.3,1.2,.4,1)}
+.seg.mini{display:inline-grid;grid-auto-columns:auto;gap:2px}
+.seg.mini button{padding:4px 10px;font-size:12px}
+.seg button{background:none;padding:8px 4px;font-size:14px;border-radius:9px;color:var(--sub)}
+.seg button.on{color:var(--ink)}
+.chartmeta{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--sub);margin-top:8px;gap:8px}
+.chartmeta b{color:var(--ink);font-weight:500}
+#chartToggle{background:var(--soft)}
+
+/* 电源 */
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row button{padding:14px;font-weight:500}
+.row #reboot,.row #off{display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 0 13px;border-radius:16px}
+.ic{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card);box-shadow:0 6px 16px #0002}
+.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.spin{transform-origin:12px 12px;transition:transform .6s cubic-bezier(.3,.8,.2,1)}
+#reboot:active .spin,#reboot:hover .spin{transform:rotate(360deg)}
+.danger{color:var(--bad)}.danger .ic{background:var(--bad);color:#fff;box-shadow:0 6px 16px #d6454540}
+
+/* 定时任务 */
+#mode{margin-bottom:12px}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips button{flex:1;padding:9px 0;font-size:14px;min-width:0}
+.chips button.on{background:var(--ink);color:var(--card)}
+.field{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:13px;padding:10px 14px;margin-bottom:10px}
+.field input{background:none;border:0;text-align:right;min-width:0;flex:1;outline:0;font-size:16px}
+#panels{overflow:hidden}
+.wide{width:100%;font-weight:500;padding:13px}
+.msg{font-size:12px;color:var(--bad);min-height:6px;margin:2px 0 8px}
+
+/* 任务列表 */
+.task{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);contain:layout style}
+.task.new{animation:in .4s cubic-bezier(.25,.9,.3,1)}
+.task:first-child{border:0}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.task>div{flex:1;min-width:0}
+.task .ttl{font-size:14px}
+.task small{display:block;color:var(--sub);font-size:12px;margin-top:1px}
+.task small.wait{color:var(--warn)}
+.sw{width:44px;height:26px;border-radius:99px;padding:3px;background:var(--line);flex:none;transition:background .25s}
+.sw::after{content:"";display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .25s cubic-bezier(.3,1.2,.4,1)}
+.sw.on{background:var(--ok)}.sw.on::after{transform:translateX(18px)}
+.del{background:none;color:var(--sub);padding:4px 8px;font-size:18px}
+.empty{color:var(--sub);font-size:13px;padding:6px 0}
+
+/* 智能关机 */
+.rule{display:flex;align-items:center;gap:12px}
+.rule>div{flex:1}
+.rule small{color:var(--sub);font-size:12px;display:block}
+input[type=range]{width:100%;accent-color:var(--ink);margin:8px 0 16px}
+.mini-num{border:0;background:var(--soft);border-radius:7px;padding:1px 6px;width:48px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;outline:0}
+
+footer{color:var(--sub);font-size:12px;text-align:center;padding:2px 14px;line-height:1.6}
+
+/* 弹层 */
+.mask{position:fixed;inset:0;background:#0007;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px;opacity:0;visibility:hidden;transition:.25s;z-index:10}
+.mask.show{opacity:1;visibility:visible}
+.sheet{width:100%;max-width:380px;background:var(--card);border-radius:24px;padding:22px;transform:translateY(16px) scale(.98);transition:transform .32s cubic-bezier(.2,.9,.2,1)}
+.show .sheet{transform:none}
+.sheet h3{font-size:18px;margin-bottom:4px}
+.sheet p{color:var(--sub);font-size:13px;margin-bottom:16px}
+.sheet .field{margin-bottom:10px}
+.sheet .field span{font-size:14px}
+.sheet .field input{font-size:18px;font-weight:600}
+.sheet .row{margin-top:16px}
+.sheet .hint{font-size:12px;color:var(--sub);text-align:center;margin-top:12px}
+.sheet .link{background:none;color:var(--sub);font-size:12px;padding:6px;text-decoration:underline}
 </style>
 </head>
 <body>
 <main>
-<style>
-header{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
-h1{font-size:22px;font-weight:600}
-header small{display:block;color:var(--sub);font-size:12px}
-.pill{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 13px;font-size:13px}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:p 2s infinite}
-@keyframes p{50%{opacity:.35}}
-</style>
-<header><div><h1>随身 WiFi</h1><small>已连接真实设备 · 数据每 1.5 秒刷新</small></div><div class="pill"><i class="dot" id="dot"></i><span id="state">在线</span></div></header>
+<header>
+  <div><h1>随身 WiFi</h1><small id="sub">已连接真实设备 · 每秒刷新</small></div>
+  <div class="pill"><i class="dot" id="dot"></i><span id="state">在线</span></div>
+</header>
 
-<style>
-.ring{position:relative;width:210px;height:210px;margin:6px auto 18px}
-.ring svg{transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:6;stroke-linecap:round}
-.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.ring b{font-size:54px;font-weight:200;line-height:1.1}
-.ring span{color:var(--sub);font-size:13px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:16px;text-align:center}
-.stats>div+div{border-left:1px solid var(--line)}
-.stats small{color:var(--sub);font-size:12px;display:block}
-.stats b{font-weight:500;display:flex;justify-content:center;align-items:center;gap:6px;height:24px}
-.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px}
-.bars i{width:3px;border-radius:2px;background:var(--line);transition:background .4s}
-.bars i.on{background:var(--ink)}
-</style>
 <section>
-<div class="ring"><svg width="210" height="210" viewBox="0 0 210 210"><circle cx="105" cy="105" r="96" stroke="var(--soft)"/><circle id="arc" cx="105" cy="105" r="96" stroke="var(--ok)" stroke-dasharray="603.2" stroke-dashoffset="603.2" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1),stroke .4s"/></svg>
-<div><b class="num" id="bat">--</b><span id="left">电量</span></div></div>
-<div class="stats">
-<div><small>信号</small><b><span class="bars" id="bars"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:14px"></i></span><span id="net">--</span></b></div>
-<div><small>信号强度</small><b class="num" id="dbm">--</b></div>
-<div><small>连接设备</small><b class="num" id="devs">--</b></div>
-</div>
+  <div class="ring">
+    <svg width="196" height="196" viewBox="0 0 196 196">
+      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--chart)" stop-opacity=".16"/><stop offset="100%" stop-color="var(--chart)" stop-opacity="0"/></linearGradient></defs>
+      <circle cx="98" cy="98" r="90" stroke="var(--soft)"/>
+      <circle id="arc" cx="98" cy="98" r="90" stroke="var(--ok)" stroke-dasharray="565.5" stroke-dashoffset="565.5" style="transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1),stroke .4s"/>
+    </svg>
+    <div class="ctr">
+      <b class="num tap" id="bat" title="点击自定义电量">--</b>
+      <div class="est tap" id="left" title="点击自定义时长">预计可用 --</div>
+      <div class="tag" id="manualTag" hidden>手动设定</div>
+    </div>
+  </div>
+  <div class="stats">
+    <div><small>信号</small><b><span class="bars" id="bars"><i style="height:4px"></i><i style="height:7px"></i><i style="height:10px"></i><i style="height:14px"></i></span><span id="net">--</span></b></div>
+    <div><small>信号强度</small><b class="num" id="dbm">--</b></div>
+    <div><small>连接设备</small><b class="num" id="devs">--</b></div>
+  </div>
 </section>
 
-<style>.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row button{padding:15px;font-weight:500}.row #reboot,.row #off{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 14px;border-radius:18px}
-.ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--card);box-shadow:0 6px 16px #0002}
-.ic svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.spin{transform-origin:12px 12px;transition:transform .6s cubic-bezier(.3,.8,.2,1)}
-#reboot:active .spin,#reboot:hover .spin{transform:rotate(360deg)}
-.danger{color:var(--bad)}.danger .ic{background:var(--bad);color:#fff;box-shadow:0 6px 16px #d6454540}#boot{width:100%;margin-top:10px}[hidden]{display:none!important}</style>
-<section><h2>电源</h2><div class="row"><button id="reboot"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="spin"><path d="M19.5 12A7.5 7.5 0 1 1 12 4.5"/><path d="M12 2l3.6 2.5L12 7z" style="fill:currentColor"/></g></svg></span>重启</button><button id="off" class="danger"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.6a7.8 7.8 0 1 0 9.6 0"/></svg></span>关机</button></div><button id="boot" hidden>模拟开机（仅演示）</button></section>
-
-<style>
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:14px;padding:3px;margin-bottom:12px}
-.seg{position:relative;isolation:isolate}
-.seg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:11px;background:var(--card);box-shadow:0 1px 6px #0002;transform:translateX(calc(var(--i,0)*100%));transition:transform .45s cubic-bezier(.3,1.25,.4,1),opacity .25s}
-#quick::before{background:var(--ink)}#quick.none::before{opacity:0}
-.seg button{background:none;padding:8px 4px;font-size:14px;border-radius:11px;color:var(--sub)}
-.seg button.on{color:var(--ink)}
-#quick button.on{color:var(--card)}
-.chips{display:flex;gap:6px;margin-bottom:10px}
-.chips button{flex:1;padding:9px 0;font-size:14px;min-width:0}
-.chips button.on{background:var(--ink);color:var(--card)}
-.field{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--soft);border-radius:14px;padding:10px 14px;margin-bottom:10px}
-.field input{background:none;border:0;text-align:right;min-width:0;flex:1;outline:0;font-size:16px}
-#panels{overflow:hidden}
-.wide{width:100%;font-weight:500;padding:14px}
-.msg{font-size:13px;color:var(--bad);min-height:8px;margin-bottom:4px}
-</style>
 <section>
-<h2>定时任务</h2>
-<div class="seg" id="act" style="--n:2"><button class="on" data-v="off">定时关机</button><button data-v="reboot">定时重启</button></div>
-<div class="seg" id="mode" style="--n:3"><button class="on" data-v="count">倒计时</button><button data-v="at">指定时间</button><button data-v="week">每周重复</button></div>
-<div id="panels">
-<div data-p="count">
-<div class="seg" id="quick" style="--n:4;--i:1"><button data-v="15">15分</button><button data-v="30" class="on">30分</button><button data-v="60">1小时</button><button data-v="120">2小时</button></div>
-<label class="field">自定义（分钟）<input id="mins" type="number" inputmode="numeric" min="1" max="10080" value="30"></label>
-</div>
-<div data-p="at" hidden><label class="field">时间<input id="at" type="datetime-local"></label></div>
-<div data-p="week" hidden>
-<div class="chips" id="days"></div>
-<label class="field">时间<input id="rt" type="time" value="23:30"></label>
-</div>
-</div>
-<p class="msg" id="msg"></p>
-<button class="pri wide" id="add">添加任务</button>
+  <h2><span>电量使用统计</span><div class="seg mini" id="chartToggle" style="--n:2;--i:0"><button class="on" data-r="24h">24小时</button><button data-r="7d">最近一周</button></div></h2>
+  <div class="chartbox" id="chartbox">
+    <svg id="chart" viewBox="0 0 360 150" preserveAspectRatio="none" aria-label="电量折线图"></svg>
+    <div class="chart-empty" id="chartEmpty">暂无电量记录<br>设备上线后自动采样，也可点击上方电量数字手动记录</div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <div class="chartmeta"><span id="chartRate">平均耗电 --</span><b id="chartEst">预计剩余 --</b></div>
 </section>
 
-<style>
-.task{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);overflow:hidden}
-.task.new{animation:in .45s cubic-bezier(.25,.9,.3,1)}
-.task:first-child{border:0}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
-.task>div{flex:1;min-width:0}
-.task small{display:block;color:var(--sub);font-size:12px}
-.sw{width:44px;height:26px;border-radius:99px;padding:3px;background:var(--line);flex:none}
-.sw::after{content:"";display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .3s}
-.sw.on{background:var(--ok)}.sw.on::after{transform:translateX(18px)}
-.del{background:none;color:var(--sub);padding:4px 8px;font-size:18px}
-.empty{color:var(--sub);font-size:13px}
-</style>
+<section><h2>电源</h2><div class="row">
+  <button id="reboot"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="spin"><path d="M19.5 12A7.5 7.5 0 1 1 12 4.5"/><path d="M12 2l3.6 2.5L12 7z" style="fill:currentColor"/></g></svg></span>重启</button>
+  <button id="off" class="danger"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.2 6.6a7.8 7.8 0 1 0 9.6 0"/></svg></span>关机</button>
+</div></section>
+
+<section>
+  <h2>定时任务</h2>
+  <div class="seg" id="act" style="--n:2"><button class="on" data-v="off">定时关机</button><button data-v="reboot">定时重启</button></div>
+  <div class="seg" id="mode" style="--n:3"><button class="on" data-v="count">倒计时</button><button data-v="at">指定时间</button><button data-v="week">每周重复</button></div>
+  <div id="panels">
+    <div data-p="count">
+      <div class="seg" id="quick" style="--n:4;--i:1"><button data-v="15">15分</button><button data-v="30" class="on">30分</button><button data-v="60">1小时</button><button data-v="120">2小时</button></div>
+      <label class="field">自定义（分钟）<input id="mins" type="number" inputmode="numeric" min="1" max="10080" value="30"></label>
+    </div>
+    <div data-p="at" hidden><label class="field">时间<input id="at" type="datetime-local"></label></div>
+    <div data-p="week" hidden>
+      <div class="chips" id="days"></div>
+      <label class="field">时间<input id="rt" type="time" value="23:30"></label>
+    </div>
+  </div>
+  <p class="msg" id="msg"></p>
+  <button class="pri wide" id="add">添加任务</button>
+</section>
+
 <section><h2>任务列表</h2><div id="list"></div></section>
 
-<style>.rule{display:flex;align-items:center;gap:12px}.rule>div{flex:1}.rule small{color:var(--sub);font-size:12px;display:block}input[type=range]{width:100%;accent-color:var(--ink);margin:8px 0 18px}</style>
 <section>
-<h2>智能关机</h2>
-<div class="rule"><div>低电量自动关机<small>电量低于 <b id="lowt"></b>% 时</small></div><button class="sw" id="lowOn" aria-label="低电量自动关机"></button></div>
-<input type="range" id="lowV" min="5" max="50" step="5" aria-label="电量阈值">
-<div class="rule"><div>无设备自动关机<small>无人连接 <b id="idlet"></b> 分钟后</small></div><button class="sw" id="idleOn" aria-label="无设备自动关机"></button></div>
-<input type="range" id="idleV" min="5" max="60" step="5" aria-label="空闲分钟数" style="margin-bottom:0">
+  <h2>智能关机</h2>
+  <div class="rule"><div>低电量自动关机<small>电量低于 <input class="mini-num num" id="lowVnum" type="number" min="5" max="50" step="1"> % 时</small></div><button class="sw" id="lowOn" aria-label="低电量自动关机"></button></div>
+  <input type="range" id="lowV" min="5" max="50" step="1" aria-label="电量阈值">
+  <div class="rule"><div>无设备自动关机<small>无人连接 <input class="mini-num num" id="idleVnum" type="number" min="5" max="60" step="1"> 分钟后</small></div><button class="sw" id="idleOn" aria-label="无设备自动关机"></button></div>
+  <input type="range" id="idleV" min="5" max="60" step="1" aria-label="空闲分钟数" style="margin-bottom:0">
 </section>
-<style>footer{color:var(--sub);font-size:12px;text-align:center;padding:4px 20px}</style>
-<footer>定时任务与智能关机由服务端保存并执行，页面关闭后仍生效。</footer>
+
+<footer>定时任务与智能关机由服务端 Cron 每分钟执行并持久化，<br>页面切到后台或关闭后依旧生效。</footer>
 </main>
 
-<style>
-.mask{position:fixed;inset:0;background:#0007;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);opacity:0;visibility:hidden;transition:.35s}
-.mask.show{opacity:1;visibility:visible}
-.sheet{width:100%;max-width:440px;background:var(--card);border-radius:26px;padding:24px;transform:translateY(30px);transition:transform .45s cubic-bezier(.2,.9,.2,1)}
-.show .sheet{transform:none}
-.sheet h3{font-size:18px}.sheet p{color:var(--sub);margin:6px 0 20px}
-</style>
-<div class="mask" id="mask" role="dialog" aria-modal="true"><div class="sheet"><h3 id="dt"></h3><p id="dp"></p><div class="row"><button id="no">取消</button><button class="pri" id="yes">确定</button></div></div></div>
+<!-- 确认弹层 -->
+<div class="mask" id="mask" role="dialog" aria-modal="true"><div class="sheet">
+  <h3 id="dt"></h3><p id="dp"></p>
+  <div class="row"><button id="no">取消</button><button class="pri" id="yes">确定</button></div>
+</div></div>
+
+<!-- 自定义电量与时长弹层 -->
+<div class="mask" id="custom" role="dialog" aria-modal="true"><div class="sheet">
+  <h3>自定义电量与时长</h3><p>手动记录当前电量和预计可用时间，服务端会据此更新统计与提醒。</p>
+  <label class="field"><span>当前电量（%）</span><input id="cbat" type="number" inputmode="numeric" min="0" max="100" placeholder="0–100"></label>
+  <label class="field"><span>预计可用（小时）</span><input id="chrs" type="number" inputmode="decimal" min="0" max="999" step="0.1" placeholder="自动按历史计算"></label>
+  <div class="row"><button id="cno">取消</button><button class="pri" id="cok">保存</button></div>
+  <button class="link" id="creset" style="display:block;margin:10px auto 0">恢复自动（清除手动设定）</button>
+</div></div>
 
 <script>
 const $=id=>document.getElementById(id);
 const NAME={off:'关机',reboot:'重启'}, WD=['日','一','二','三','四','五','六'];
-let S={status:{online:false,state:'offline',battery:0,signal:0,dbm:-120,devices:0,net:'--'},device:null,tasks:[],rules:{lowOn:false,lowV:15,idleOn:false,idleV:15},pending:null,now:Date.now()};
-let cfg={tasks:[],lowOn:false,lowV:15,idleOn:false,idleV:15};
-let dev={state:'offline',battery:0,dbm:-120,net:'--',devices:0};
-
 const API='https://wifi-api.wayanshe.xyz';
-async function req(path,opt){const r=await fetch(API+path,Object.assign({headers:{'Content-Type':'application/json'}},opt||{}));const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+let S={status:{online:false,state:'offline',battery:0,dbm:-120,devices:0,net:'--'},estimate:{hours:null,rate:null,basis:'none'},effBattery:null,tasks:[],rules:{lowOn:false,lowV:20,idleOn:false,idleV:15},manual:{battery:null,hours:null},pending:null,now:Date.now()};
+let cfg={tasks:[],lowOn:false,lowV:20,idleOn:false,idleV:15};
+let dev={state:'offline',battery:0,dbm:-120,net:'--',devices:0,manualBattery:null};
+let offset=0, range='24h', histPts=[], histSig='', lastPoll=0, online=false;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, EASE='cubic-bezier(.25,.9,.3,1)';
+const anim=(el,frames,ms=340)=>el.animate(frames,{duration:calm?0:ms,easing:EASE});
 
-/* ===== 设备接口：全部走本机后端代理 ===== */
+async function req(path,opt){const r=await fetch(API+path,Object.assign({headers:{'Content-Type':'application/json'}},opt||{}));const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const api={
-  async poll(){const j=await req('/api/state');S=j;apply(j);},
-  async shutdown(){await req('/api/shutdown',{method:'POST'});},
-  async reboot(){await req('/api/reboot',{method:'POST'});}
+  async poll(){const j=await req('/api/state');S=j;offset=(j.now||Date.now())-Date.now();lastPoll=Date.now();apply(j);},
+  async history(r){return req('/api/history?range='+r)},
+  async shutdown(){await req('/api/shutdown',{method:'POST'})},
+  async reboot(){await req('/api/reboot',{method:'POST'})}
 };
 function apply(j){
-  dev.state=j.status.state;dev.battery=j.status.battery;dev.dbm=j.status.dbm;dev.net=j.status.net;dev.devices=j.status.devices;
+  dev.state=j.status.state;dev.battery=j.status.battery;dev.dbm=j.status.dbm;dev.net=j.status.net;dev.devices=j.status.devices;dev.manualBattery=j.status.manualBattery??null;
   cfg.tasks=j.tasks;cfg.lowOn=j.rules.lowOn;cfg.lowV=j.rules.lowV;cfg.idleOn=j.rules.idleOn;cfg.idleV=j.rules.idleV;
+  online=dev.state==='online';
 }
-/* ========================================= */
 
+/* ===== 电量环与预计使用时间 ===== */
+const estText=()=>{
+  const hrs=S.estimate&&S.estimate.hours;
+  if(hrs==null||!isFinite(hrs))return'预计可用 --';
+  return'预计可用 '+fmtHrs(hrs);
+};
+const fmtHrs=h=>{h=Math.max(0,+h);const H=Math.floor(h),M=Math.round((h-H)*60);return H>=24?`${Math.floor(H/24)} 天 ${H%24} 小时`:M?`${H} 小时 ${M} 分`:`${H} 小时`};
 function render(){
-  const on=dev.state==='online';
   $('state').textContent={online:'在线',offline:'离线',booting:'启动中'}[dev.state];
-  $('dot').style.background=`var(--${on?'ok':dev.state==='booting'?'warn':'bad'})`;
-  $('bat').textContent=on?dev.battery+'%':'--';
-  $('arc').style.strokeDashoffset=603.2*(1-(on?dev.battery/100:0));
-  $('arc').style.stroke=`var(--${dev.battery>40?'ok':dev.battery>20?'warn':'bad'})`;
-  $('left').textContent=on?`预计可用 ${Math.floor(dev.battery*.12)} 小时`:'设备未在线';
-  const lv=!on?0:dev.dbm>-80?4:dev.dbm>-90?3:dev.dbm>-100?2:1;
-  [...$('bars').children].forEach((b,i)=>b.classList.toggle('on',i<lv));
-  $('net').textContent=on?dev.net:'--';
-  $('dbm').textContent=on?dev.dbm+' dBm':'--';
-  $('devs').textContent=on?dev.devices+' 台':'--';
-  $('off').disabled=$('reboot').disabled=!on;
-  $('boot').hidden=true;
+  $('dot').style.background=`var(--${online?'ok':dev.state==='booting'?'warn':'bad'})`;
+  const hasManual=S.manual&&S.manual.battery!=null;
+  const b=(hasManual?+S.manual.battery:(online?dev.battery:null));
+  $('bat').textContent=b==null?'--':b+'%';
+  $('arc').style.strokeDashoffset=565.5*(1-(b==null?0:Math.max(0,Math.min(100,b))/100));
+  $('arc').style.stroke=`var(--${b==null?'line':b>40?'ok':b>20?'warn':'bad'})`;
+  $('left').textContent=estText();
+  $('manualTag').hidden=!hasManual;
+  const lv=!online?0:dev.dbm>-80?4:dev.dbm>-90?3:dev.dbm>-100?2:1;
+  [...$('bars').children].forEach((x,i)=>x.classList.toggle('on',i<lv));
+  $('net').textContent=online?dev.net:'--';
+  $('dbm').textContent=online?dev.dbm+' dBm':'--';
+  $('devs').textContent=online?dev.devices+' 台':'--';
+  $('off').disabled=$('reboot').disabled=!online;
+  const rate=S.estimate&&S.estimate.rate;
+  $('chartRate').textContent=rate!=null?`平均耗电 ${rate} %/小时`:'平均耗电 --';
+  $('chartEst').textContent='预计剩余 '+(S.estimate&&S.estimate.hours!=null?fmtHrs(S.estimate.hours):'--');
 }
 
+/* ===== 电量折线统计 ===== */
+const hhmm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+const md=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()};
+const fmtChartTime=(t,r)=>r==='7d'?md(t)+' '+hhmm(t):hhmm(t);
+function drawChart(){
+  const svg=$('chart'), box=$('chartbox');
+  const W=360,H=150,L=30,R=8,T=10,B=24;
+  const x0=L,x1=W-R,y0=T,y1=H-B;
+  const now=Date.now()+offset;
+  const from=now-(range==='7d'?7*86400000:86400000);
+  const pts=histPts.filter(p=>p.b!=null&&p.ts>=from).sort((a,b)=>a.ts-b.ts);
+  $('chartEmpty').hidden=pts.length>0;
+  let h='';
+  // 网格与 Y 轴
+  [0,25,50,75,100].forEach(v=>{
+    const y=y1-(y1-y0)*v/100;
+    h+=`<line class="gl" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>`;
+    if(v%50===0)h+=`<text class="ax" x="${x0-6}" y="${y+3}" text-anchor="end">${v}</text>`;
+  });
+  // X 轴时间刻度
+  const ticks=range==='7d'?7:6;
+  for(let i=0;i<=ticks;i++){
+    const ts=from+(now-from)*i/ticks, x=x0+(x1-x0)*i/ticks;
+    const label=range==='7d'?md(ts):hhmm(ts);
+    h+=`<text class="ax" x="${x}" y="${H-5}" text-anchor="${i===0?'start':i===ticks?'end':'middle'}">${label}</text>`;
+  }
+  if(pts.length){
+    const X=t=>x0+Math.max(0,Math.min(1,(t-from)/(now-from)))*(x1-x0);
+    const Y=b=>y1-(y1-y0)*Math.max(0,Math.min(100,b))/100;
+    const avgStep=(now-from)/Math.max(1,pts.length);
+    const gap=Math.max(range==='7d'?2*3600000:40*60000, avgStep*2.6);
+    let seg=[], segs=[];
+    for(const p of pts){ if(seg.length&&p.ts-seg[seg.length-1].ts>gap){segs.push(seg);seg=[]} seg.push(p) }
+    if(seg.length)segs.push(seg);
+    segs.forEach(s=>{
+      if(s.length===1){h+=`<circle cx="${X(s[0].ts)}" cy="${Y(s[0].b)}" r="2.6" fill="var(--chart)"/>`;return}
+      const d=s.map((p,i)=>`${i?'L':'M'}${X(p.ts).toFixed(1)} ${Y(p.b).toFixed(1)}`).join(' ');
+      h+=`<path class="ar" d="${d} L${X(s[s.length-1].ts).toFixed(1)} ${y1} L${X(s[0].ts).toFixed(1)} ${y1} Z"/>`;
+      h+=`<path class="ln" d="${d}"/>`;
+    });
+    const last=pts[pts.length-1];
+    h+=`<circle cx="${X(last.ts)}" cy="${Y(last.b)}" r="3.6" fill="var(--chart)"/>`;
+    svg.innerHTML=h;
+    svg._pts=pts;svg._X=X;svg._Y=Y;svg._x0=x0;svg._x1=x1;
+  }else svg.innerHTML=h;
+}
+async function loadHistory(force){
+  try{
+    const j=await api.history(range);
+    const sig=range+':'+j.points.length+':'+(j.points[j.points.length-1]?j.points[j.points.length-1].ts:0)+':'+(j.points[j.points.length-1]?j.points[j.points.length-1].b:'');
+    histPts=j.points;
+    if(force||sig!==histSig){histSig=sig;drawChart()}
+  }catch(e){}
+}
+$('chartbox').addEventListener('pointermove',e=>{
+  const svg=$('chart');if(!svg._pts||!svg._pts.length)return;
+  const r=$('chartbox').getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*360;
+  let best=null,d=1e9;
+  for(const p of svg._pts){const dx=Math.abs(svg._X(p.ts)-x);if(dx<d){d=dx;best=p}}
+  if(!best||d>26){$('tip').classList.remove('show');return}
+  const tx=Math.max(40,Math.min(r.width-40,svg._X(best.ts)/360*r.width));
+  const tip=$('tip');tip.textContent=`${fmtChartTime(best.ts,range)} · ${best.b}%`;
+  tip.style.left=tx+'px';tip.style.top=(svg._Y(best.b)/150*r.height)+'px';tip.classList.add('show');
+});
+$('chartbox').addEventListener('pointerleave',()=>$('tip').classList.remove('show'));
+const pick=(el,b)=>{[...el.children].forEach(x=>x.classList.toggle('on',x===b));el.classList.toggle('none',!b);if(b)el.style.setProperty('--i',[...el.children].indexOf(b))};
+$('chartToggle').onclick=e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.r===range)return;
+  pick($('chartToggle'),b);range=b.dataset.r;histSig='';loadHistory(true);
+};
+
+/* ===== 确认弹层 ===== */
 let onYes=null,onNo=null,auto=null;
 function ask(title,text,yes,no){clearInterval(auto);$('dt').textContent=title;$('dp').textContent=text;onYes=yes;onNo=no;$('mask').classList.add('show')}
 function close(ok){clearInterval(auto);$('mask').classList.remove('show');const f=ok?onYes:onNo;onYes=onNo=null;f&&f()}
@@ -186,11 +352,29 @@ const run=async a=>{try{await (a==='off'?api.shutdown():api.reboot())}catch(e){a
 $('reboot').onclick=()=>ask('重启设备？','网络将中断约 1 分钟。',()=>run('reboot'));
 $('off').onclick=()=>ask('关机？','关机后无法远程开机，需按设备电源键。',()=>run('off'));
 
+/* ===== 自定义电量与时长 ===== */
+const openCustom=()=>{
+  const m=S.manual||{};
+  $('cbat').value=m.battery!=null?m.battery:(S.effBattery!=null?S.effBattery:'');
+  $('chrs').value=m.hours!=null?m.hours:(S.estimate&&S.estimate.hours!=null?S.estimate.hours:'');
+  $('custom').classList.add('show');
+};
+$('bat').onclick=openCustom;$('left').onclick=openCustom;
+$('cno').onclick=()=>$('custom').classList.remove('show');
+$('custom').addEventListener('click',e=>{if(e.target===$('custom'))$('custom').classList.remove('show')});
+const saveManual=async body=>{try{await req('/api/manual',{method:'POST',body:JSON.stringify(body)});await api.poll();render();histSig='';await loadHistory(true)}catch(e){alert(e.message)}};
+$('cok').onclick=()=>{
+  const b=$('cbat').value.trim(),h=$('chrs').value.trim();
+  if(b!==''&&!( +b>=0&&+b<=100))return alert('电量请输入 0–100');
+  if(h!==''&&!(+h>=0&&+h<=999))return alert('时长请输入 0–999 小时');
+  $('custom').classList.remove('show');
+  saveManual({battery:b===''?null:+b,hours:h===''?null:+h});
+};
+$('creset').onclick=()=>{$('custom').classList.remove('show');saveManual({battery:null,hours:null})};
+
+/* ===== 定时任务 ===== */
 let act='off',mode='count';
-const pick=(el,b)=>{[...el.children].forEach(x=>x.classList.toggle('on',x===b));el.classList.toggle('none',!b);if(b)el.style.setProperty('--i',[...el.children].indexOf(b))};
 const seg=(id,cb)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;pick($(id),b);cb(b.dataset.v)};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, EASE='cubic-bezier(.25,.9,.3,1)';
-const anim=(el,frames,ms=380)=>el.animate(frames,{duration:calm?0:ms,easing:EASE});
 seg('act',v=>act=v);
 seg('mode',v=>{
   if(v===mode)return;
@@ -199,12 +383,11 @@ seg('mode',v=>{
   document.querySelectorAll('[data-p]').forEach(p=>p.hidden=p.dataset.p!==v);
   box.getAnimations().forEach(a=>a.cancel());
   anim(box,[{height:h+'px'},{height:box.offsetHeight+'px'}]);
-  anim(box.querySelector(`[data-p=${v}]`),[{opacity:0,transform:`translateX(${dir*40}px)`},{opacity:1,transform:'none'}]);
+  anim(box.querySelector(`[data-p=${v}]`),[{opacity:0,transform:`translateX(${dir*32}px)`},{opacity:1,transform:'none'}]);
 });
 seg('quick',v=>$('mins').value=v);
 $('mins').oninput=()=>pick($('quick'),[...$('quick').children].find(x=>x.dataset.v===$('mins').value));
 [1,2,3,4,5,6,0].forEach(d=>{const b=document.createElement('button');b.textContent=WD[d];b.dataset.d=d;if(d>0&&d<6)b.className='on';b.onclick=()=>b.classList.toggle('on');$('days').append(b)});
-
 $('add').onclick=async()=>{
   const err=m=>$('msg').textContent=m;
   const body={action:act,mode};
@@ -217,41 +400,58 @@ $('add').onclick=async()=>{
 
 const fmt=ts=>new Date(ts).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const left=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),d=s/86400|0,p=n=>String(n).padStart(2,'0');return (d?d+'天 ':'')+`${p(s/3600%24|0)}:${p(s/60%60|0)}:${p(s%60)}`};
-const sub=t=>t.on?`${t.label} · 还剩 ${left(t.at-Date.now())}`:t.done?`已过期 · ${fmt(t.at)}`:`${t.label} · 已暂停`;
+const sub=t=>t.waiting?`等待设备上线后执行 · ${fmt(t.at)}`:t.on?`${t.label} · 还剩 ${left(t.at-Date.now()-offset)}`:t.done?`已过期 · ${fmt(t.at)}`:`${t.label} · 已暂停`;
+let listSig='';
 function list(newId){
+  const sig=JSON.stringify(cfg.tasks.map(t=>[t.id,t.action,t.at,t.on,t.done,t.label,t.waiting]))+'|'+(newId||'');
+  if(sig===listSig&&!newId){updateSubs();return}
+  listSig=sig;
   const L=$('list');L.textContent='';
   if(!cfg.tasks.length){L.innerHTML='<p class="empty">暂无任务</p>';return}
   cfg.tasks.forEach(t=>{
     const r=document.createElement('div');r.className='task'+(t.id===newId?' new':'');
-    r.innerHTML=`<div>${NAME[t.action]} · ${fmt(t.at)}<small class="num" data-id="${t.id}"></small></div><button class="sw ${t.on?'on':''}" aria-label="启用"></button><button class="del" aria-label="删除">×</button>`;
+    r.innerHTML=`<div><div class="ttl">${NAME[t.action]} · ${fmt(t.at)}</div><small class="num" data-id="${t.id}"></small></div><button class="sw ${t.on?'on':''}" aria-label="启用"></button><button class="del" aria-label="删除">×</button>`;
     r.querySelector('small').textContent=sub(t);
     r.querySelector('.sw').onclick=async()=>{
       try{await req('/api/tasks/'+t.id+'/toggle',{method:'POST'});await api.poll();list()}catch(e){alert(e.message)}
     };
     r.querySelector('.del').onclick=async()=>{
-      try{await req('/api/tasks/'+t.id,{method:'DELETE'});await api.poll()}catch(e){alert(e.message)}
+      try{await req('/api/tasks/'+t.id,{method:'DELETE'});await api.poll();listSig='';list()}catch(e){alert(e.message)}
       r.style.pointerEvents='none';
-      anim(r,[{height:r.offsetHeight+'px',opacity:1},{height:0,opacity:0,paddingTop:0,paddingBottom:0,transform:'translateX(30px)'}],320).onfinish=()=>{r.remove();if(!cfg.tasks.length)list()};
+      anim(r,[{height:r.offsetHeight+'px',opacity:1},{height:0,opacity:0,paddingTop:0,paddingBottom:0,transform:'translateX(30px)'}],280).onfinish=()=>{r.remove();if(!cfg.tasks.length)list()};
     };
     L.append(r);
   });
 }
+function updateSubs(){
+  cfg.tasks.forEach(t=>{const e=document.querySelector(`[data-id="${t.id}"]`);
+    if(e){const s=sub(t);if(e.textContent!==s){e.textContent=s;e.classList.toggle('wait',!!t.waiting)}}});
+}
 
+/* ===== 智能关机 ===== */
 function rules(){
-  ['low','idle'].forEach(k=>{$(k+'On').classList.toggle('on',cfg[k+'On']);$(k+'V').value=cfg[k+'V'];$(k+'t').textContent=cfg[k+'V']});
+  ['low','idle'].forEach(k=>{
+    $(k+'On').classList.toggle('on',cfg[k+'On']);
+    if(document.activeElement!==$(k+'V'))$(k+'V').value=cfg[k+'V'];
+    if(document.activeElement!==$(k+'Vnum'))$(k+'Vnum').value=cfg[k+'V'];
+    $(k+'t')&&($(k+'t').textContent=cfg[k+'V']);
+  });
 }
 ['low','idle'].forEach(k=>{
-  $(k+'On').onclick=async()=>{cfg[k+'On']=!cfg[k+'On'];rules();try{await req('/api/rules',{method:'POST',body:JSON.stringify({[k+'On']:cfg[k+'On']})})}catch(e){alert(e.message)}};
-  $(k+'V').oninput=async()=>{cfg[k+'V']=+$(k+'V').value;rules();try{await req('/api/rules',{method:'POST',body:JSON.stringify({[k+'V']:cfg[k+'V']})})}catch(e){alert(e.message)}};
+  const put=async patch=>{try{await req('/api/rules',{method:'POST',body:JSON.stringify(patch)})}catch(e){alert(e.message)}};
+  $(k+'On').onclick=()=>{cfg[k+'On']=!cfg[k+'On'];rules();put({[k+'On']:cfg[k+'On']})};
+  const setv=v=>{const lim=k==='low'?[5,50]:[5,60];v=Math.max(lim[0],Math.min(lim[1],Math.round(+v||lim[0])));cfg[k+'V']=v;rules();put({[k+'V']:v})};
+  $(k+'V').oninput=e=>setv(e.target.value);
+  $(k+'Vnum').onchange=e=>setv(e.target.value);
 });
 
-/* 服务端待执行操作：10 秒反悔窗口，到点自动执行 */
+/* ===== 服务端待执行操作 ===== */
 let pendShown=null;
 function showPending(p){
   if(!p){pendShown=null;return}
   if(pendShown===p.deadline)return;
   pendShown=p.deadline;
-  const n=()=>Math.max(0,Math.ceil((p.deadline-Date.now())/1000));
+  const n=()=>Math.max(0,Math.ceil((p.deadline-Date.now()-offset)/1000));
   ask(`即将${NAME[p.action]}`,`${p.why}，${n()} 秒后自动${NAME[p.action]}。`,async()=>{
     try{await req('/api/pending/run',{method:'POST'})}catch(e){alert(e.message)}
     await api.poll();render();
@@ -259,21 +459,29 @@ function showPending(p){
     try{await req('/api/pending/cancel',{method:'POST'})}catch(e){alert(e.message)}
     await api.poll();
   });
-  auto=setInterval(()=>{const t=`${p.why}，${n()} 秒后自动${NAME[p.action]}。`;if($('mask').classList.contains('show'))$('dp').textContent=t},1000);
+  auto=setInterval(()=>{const t=`${p.why}，${n()} 秒后自动${NAME[p.action]}。`;if($('mask').classList.contains('show'))$('dp').textContent=t},500);
 }
 
+/* ===== 轮询：切后台节流 + 回前台立即刷新 + 本地倒计时平滑 ===== */
 async function tick(){
   try{
     await api.poll();
     showPending(S.pending);
     if(!S.pending&&$('mask').classList.contains('show')&&onYes){close(false);onYes=null}
     rules();list();render();
-    cfg.tasks.forEach(t=>{const e=document.querySelector(`[data-id="${t.id}"]`);if(e)e.textContent=sub(t)});
+    if(Date.now()-lastPoll<500||Math.random()<.25)loadHistory(false);
   }catch(e){ /* 后端暂时不可达时保留上次画面 */ }
 }
-const d=new Date(Date.now()+3600000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());$('at').value=d.toISOString().slice(0,16);
-rules();render();tick();setInterval(tick,1500);
-</script>
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){tick();loadHistory(true)}
+});
+window.addEventListener('pageshow',()=>{tick();loadHistory(true)});
+setInterval(()=>{if(document.hidden)return;tick()},1000);       // 前台每秒刷新
+setInterval(()=>{if(!document.hidden)updateSubs()},250);       // 倒计时平滑更新
+setInterval(()=>{if(document.hidden)tick()},15000);            // 后台兜底唤醒（真正执行由服务端 Cron 保证）
 
+const d=new Date(Date.now()+3600000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());$('at').value=d.toISOString().slice(0,16);
+rules();render();tick();loadHistory(true);
+</script>
 </body>
 </html>
