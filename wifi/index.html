@@ -226,7 +226,7 @@ const API='https://wifi-api.wayanshe.xyz';
 let S={status:{online:false,state:'offline',battery:0,dbm:-120,devices:0,net:'--'},estimate:{hours:null,rate:null,basis:'none'},effBattery:null,tasks:[],rules:{lowOn:false,lowV:20,idleOn:false,idleV:15},manual:{battery:null,hours:null},pending:null,now:Date.now()};
 let cfg={tasks:[],lowOn:false,lowV:20,idleOn:false,idleV:15};
 let dev={state:'offline',battery:0,dbm:-120,net:'--',devices:0,manualBattery:null};
-let offset=0, range='24h', histPts=[], histSig='', lastPoll=0, online=false;
+let offset=0, range='24h', histPts=[], histSig='', lastPoll=0, lastHistFetch=0, online=false;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, EASE='cubic-bezier(.25,.9,.3,1)';
 const anim=(el,frames,ms=340)=>el.animate(frames,{duration:calm?0:ms,easing:EASE});
 
@@ -318,6 +318,8 @@ function drawChart(){
   }else svg.innerHTML=h;
 }
 async function loadHistory(force){
+  if(!force&&Date.now()-lastHistFetch<20000)return;
+  lastHistFetch=Date.now();
   try{
     const j=await api.history(range);
     const sig=range+':'+j.points.length+':'+(j.points[j.points.length-1]?j.points[j.points.length-1].ts:0)+':'+(j.points[j.points.length-1]?j.points[j.points.length-1].b:'');
@@ -434,7 +436,6 @@ function rules(){
     $(k+'On').classList.toggle('on',cfg[k+'On']);
     if(document.activeElement!==$(k+'V'))$(k+'V').value=cfg[k+'V'];
     if(document.activeElement!==$(k+'Vnum'))$(k+'Vnum').value=cfg[k+'V'];
-    $(k+'t')&&($(k+'t').textContent=cfg[k+'V']);
   });
 }
 ['low','idle'].forEach(k=>{
@@ -469,7 +470,7 @@ async function tick(){
     showPending(S.pending);
     if(!S.pending&&$('mask').classList.contains('show')&&onYes){close(false);onYes=null}
     rules();list();render();
-    if(Date.now()-lastPoll<500||Math.random()<.25)loadHistory(false);
+    loadHistory(false);
   }catch(e){ /* 后端暂时不可达时保留上次画面 */ }
 }
 document.addEventListener('visibilitychange',()=>{
