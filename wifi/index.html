@@ -456,7 +456,6 @@ function rules(){
   $(k+'Vnum').oninput=e=>{const lim=LIM[k],raw=e.target.value;
     if(raw!==''&&isFinite(+raw)&&+raw>=lim[0]&&+raw<=lim[1])$(k+'V').value=Math.round(+raw);};
   $(k+'Vnum').onchange=e=>setv(e.target.value);
-  $(k+'Vnum').onblur=e=>setv(e.target.value);
 });
 
 /* ===== 服务端待执行操作 ===== */
