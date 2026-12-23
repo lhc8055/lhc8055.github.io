@@ -133,7 +133,7 @@ footer{color:var(--sub);font-size:12px;text-align:center;padding:2px 14px;line-h
 <body>
 <main>
 <header>
-  <div><h1>随身 WiFi</h1><small id="sub">已连接真实设备 · 每秒刷新</small></div>
+  <div><h1>随身 WiFi</h1><small id="sub">已连接真实设备 · <span id="upd">每秒刷新</span></small></div>
   <div class="pill"><i class="dot" id="dot"></i><span id="state">在线</span></div>
 </header>
 
@@ -232,7 +232,7 @@ const anim=(el,frames,ms=340)=>el.animate(frames,{duration:calm?0:ms,easing:EASE
 
 async function req(path,opt){const r=await fetch(API+path,Object.assign({headers:{'Content-Type':'application/json'}},opt||{}));const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const api={
-  async poll(){const j=await req('/api/state');S=j;offset=(j.now||Date.now())-Date.now();lastPoll=Date.now();apply(j);},
+  async poll(fresh){const j=await req('/api/state'+(fresh?'?fresh=1':''));S=j;offset=(j.now||Date.now())-Date.now();lastPoll=Date.now();apply(j);},
   async history(r){return req('/api/history?range='+r)},
   async shutdown(){await req('/api/shutdown',{method:'POST'})},
   async reboot(){await req('/api/reboot',{method:'POST'})}
@@ -245,9 +245,11 @@ function apply(j){
 
 /* ===== 电量环与预计使用时间 ===== */
 const estText=()=>{
-  const hrs=S.estimate&&S.estimate.hours;
-  if(hrs==null||!isFinite(hrs))return'预计可用 --';
-  return'预计可用 '+fmtHrs(hrs);
+  const hrs=S.estimate&&S.estimate.hours, basis=S.estimate&&S.estimate.basis;
+  if(hrs!=null&&isFinite(hrs))return'预计可用 '+fmtHrs(hrs);
+  if(basis==='warming')return'预计可用 采样中…';
+  if(basis==='flat')return'预计可用 电量稳定';
+  return'预计可用 --';
 };
 const fmtHrs=h=>{h=Math.max(0,+h);const H=Math.floor(h),M=Math.round((h-H)*60);return H>=24?`${Math.floor(H/24)} 天 ${H%24} 小时`:M?`${H} 小时 ${M} 分`:`${H} 小时`};
 function render(){
@@ -265,9 +267,11 @@ function render(){
   $('net').textContent=online?dev.net:'--';
   $('dbm').textContent=online?dev.dbm+' dBm':'--';
   $('devs').textContent=online?dev.devices+' 台':'--';
+  const t=new Date(S.now||Date.now());
+  $('upd').textContent=`更新于 ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')}`;
   $('off').disabled=$('reboot').disabled=!online;
-  const rate=S.estimate&&S.estimate.rate;
-  $('chartRate').textContent=rate!=null?`平均耗电 ${rate} %/小时`:'平均耗电 --';
+  const rate=S.estimate&&S.estimate.rate, basis=S.estimate&&S.estimate.basis;
+  $('chartRate').textContent=rate!=null?`平均耗电 ${rate} %/小时`:basis==='warming'?'采样中，等待更多电量数据':basis==='flat'?'电量稳定，暂无耗电':'平均耗电 --';
   $('chartEst').textContent='预计剩余 '+(S.estimate&&S.estimate.hours!=null?fmtHrs(S.estimate.hours):'--');
 }
 
@@ -318,7 +322,7 @@ function drawChart(){
   }else svg.innerHTML=h;
 }
 async function loadHistory(force){
-  if(!force&&Date.now()-lastHistFetch<20000)return;
+  if(!force&&Date.now()-lastHistFetch<5000)return;
   lastHistFetch=Date.now();
   try{
     const j=await api.history(range);
@@ -474,9 +478,9 @@ async function tick(){
   }catch(e){ /* 后端暂时不可达时保留上次画面 */ }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden){tick();loadHistory(true)}
+  if(!document.hidden){api.poll(true).then(()=>{showPending(S.pending);rules();list();render()}).catch(()=>{});loadHistory(true)}
 });
-window.addEventListener('pageshow',()=>{tick();loadHistory(true)});
+window.addEventListener('pageshow',()=>{api.poll(true).then(()=>{showPending(S.pending);rules();list();render()}).catch(()=>{});loadHistory(true)});
 setInterval(()=>{if(document.hidden)return;tick()},1000);       // 前台每秒刷新
 setInterval(()=>{if(!document.hidden)updateSubs()},250);       // 倒计时平滑更新
 setInterval(()=>{if(document.hidden)tick()},15000);            // 后台兜底唤醒（真正执行由服务端 Cron 保证）
