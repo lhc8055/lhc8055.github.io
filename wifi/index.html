@@ -111,7 +111,7 @@ header small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
 .rule>div{flex:1}
 .rule small{color:var(--sub);font-size:12px;display:block}
 input[type=range]{width:100%;accent-color:var(--ink);margin:8px 0 16px}
-.mini-num{border:0;background:var(--soft);border-radius:7px;padding:1px 6px;width:48px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;outline:0}
+.mini-num{border:0;background:var(--soft);border-radius:7px;padding:1px 6px;width:54px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;outline:0;color:var(--ink)}
 
 footer{color:var(--sub);font-size:12px;text-align:center;padding:2px 14px;line-height:1.6}
 
@@ -195,10 +195,10 @@ footer{color:var(--sub);font-size:12px;text-align:center;padding:2px 14px;line-h
 
 <section>
   <h2>智能关机</h2>
-  <div class="rule"><div>低电量自动关机<small>电量低于 <input class="mini-num num" id="lowVnum" type="number" min="5" max="50" step="1"> % 时</small></div><button class="sw" id="lowOn" aria-label="低电量自动关机"></button></div>
-  <input type="range" id="lowV" min="5" max="50" step="1" aria-label="电量阈值">
-  <div class="rule"><div>无设备自动关机<small>无人连接 <input class="mini-num num" id="idleVnum" type="number" min="5" max="60" step="1"> 分钟后</small></div><button class="sw" id="idleOn" aria-label="无设备自动关机"></button></div>
-  <input type="range" id="idleV" min="5" max="60" step="1" aria-label="空闲分钟数" style="margin-bottom:0">
+  <div class="rule"><div>低电量自动关机<small>电量低于 <input class="mini-num num" id="lowVnum" type="number" min="5" max="100" step="1" inputmode="numeric"> % 时</small></div><button class="sw" id="lowOn" aria-label="低电量自动关机"></button></div>
+  <input type="range" id="lowV" min="5" max="100" step="1" aria-label="电量阈值">
+  <div class="rule"><div>无设备自动关机<small>无人连接 <input class="mini-num num" id="idleVnum" type="number" min="5" max="120" step="1" inputmode="numeric"> 分钟后</small></div><button class="sw" id="idleOn" aria-label="无设备自动关机"></button></div>
+  <input type="range" id="idleV" min="5" max="120" step="1" aria-label="空闲分钟数" style="margin-bottom:0">
 </section>
 
 <footer>定时任务与智能关机由服务端 Cron 每分钟执行并持久化，<br>页面切到后台或关闭后依旧生效。</footer>
@@ -435,19 +435,28 @@ function updateSubs(){
 }
 
 /* ===== 智能关机 ===== */
+const LIM={low:[5,100],idle:[5,120]};
 function rules(){
   ['low','idle'].forEach(k=>{
     $(k+'On').classList.toggle('on',cfg[k+'On']);
-    if(document.activeElement!==$(k+'V'))$(k+'V').value=cfg[k+'V'];
-    if(document.activeElement!==$(k+'Vnum'))$(k+'Vnum').value=cfg[k+'V'];
+    const num=$(k+'Vnum'),rng=$(k+'V'),lim=LIM[k];
+    const editing=document.activeElement===num;
+    if(!editing)num.value=cfg[k+'V'];
+    // 输入过程中实时同步滑块，但轮询不会覆盖正在编辑的数字
+    const shown=(editing&&num.value!=='')?Math.max(lim[0],Math.min(lim[1],Math.round(+num.value||lim[0]))):cfg[k+'V'];
+    if(document.activeElement!==rng)rng.value=shown;
   });
 }
 ['low','idle'].forEach(k=>{
   const put=async patch=>{try{await req('/api/rules',{method:'POST',body:JSON.stringify(patch)})}catch(e){alert(e.message)}};
   $(k+'On').onclick=()=>{cfg[k+'On']=!cfg[k+'On'];rules();put({[k+'On']:cfg[k+'On']})};
-  const setv=v=>{const lim=k==='low'?[5,50]:[5,60];v=Math.max(lim[0],Math.min(lim[1],Math.round(+v||lim[0])));cfg[k+'V']=v;rules();put({[k+'V']:v})};
+  const setv=v=>{const lim=LIM[k];v=Math.max(lim[0],Math.min(lim[1],Math.round(+v||lim[0])));cfg[k+'V']=v;rules();put({[k+'V']:v})};
   $(k+'V').oninput=e=>setv(e.target.value);
+  // 输入期间只同步滑块、不提交中间值，避免输到一半误触发关机；失焦/回车时钳制并提交
+  $(k+'Vnum').oninput=e=>{const lim=LIM[k],raw=e.target.value;
+    if(raw!==''&&isFinite(+raw)&&+raw>=lim[0]&&+raw<=lim[1])$(k+'V').value=Math.round(+raw);};
   $(k+'Vnum').onchange=e=>setv(e.target.value);
+  $(k+'Vnum').onblur=e=>setv(e.target.value);
 });
 
 /* ===== 服务端待执行操作 ===== */
